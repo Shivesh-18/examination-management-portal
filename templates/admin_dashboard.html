@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block content %}
+<h3 class="mb-3">Admin Dashboard</h3>
+
+<div class="row g-3 mb-4">
+    {% for label, val in [
+        ('Courses', stats.courses),
+        ('Examinations', stats.exams),
+        ('Students', stats.students),
+        ('Examiners', stats.examiners),
+        ('Slots', stats.slots),
+        ('Active Bookings', stats.bookings)
+    ] %}
+    <div class="col-6 col-md-2">
+        <div class="card stat-card p-3 text-center">
+            <div class="text-muted small">{{ label }}</div>
+            <div class="stat-value">{{ val }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h5 class="card-title">Examination Statistics</h5>
+        <canvas id="portalStatsChart" height="90"></canvas>
+    </div>
+</div>
+
+<form class="row g-2 mb-4" method="get">
+    <div class="col-md-10">
+        <input type="text" name="q" class="form-control" value="{{ q }}" placeholder="Search students, examiners, or examinations...">
+    </div>
+    <div class="col-md-2">
+        <button class="btn btn-dark w-100">Search</button>
+    </div>
+</form>
+
+{% if q %}
+<div class="card mb-4 border-info">
+    <div class="card-body">
+        <h6>Search Results for "{{ q }}"</h6>
+        <p class="mb-1"><strong>Students:</strong> {{ search_results.students | map(attribute='name') | join(', ') or 'None' }}</p>
+        <p class="mb-1"><strong>Examiners:</strong> {{ search_results.examiners | map(attribute='name') | join(', ') or 'None' }}</p>
+        <p class="mb-0"><strong>Examinations:</strong> {{ search_results.exams | map(attribute='name') | join(', ') or 'None' }}</p>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">Create Course</div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('admin_create_course') }}">
+                    <input type="text" name="code" class="form-control mb-2" placeholder="Course Code (e.g. CS302)" required>
+                    <input type="text" name="name" class="form-control mb-2" placeholder="Course Name" required>
+                    <textarea name="description" class="form-control mb-2" placeholder="Description"></textarea>
+                    <button class="btn btn-primary btn-sm">Add Course</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header">Create Examination & Rubrics</div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('admin_create_exam') }}">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <select name="course_id" class="form-select" required>
+                                {% for c in courses %}<option value="{{ c.id }}">{{ c.code }} - {{ c.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <select name="examiner_id" class="form-select">
+                                <option value="">Assign Examiner (Optional)</option>
+                                {% for ex in examiners %}<option value="{{ ex.id }}">{{ ex.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6"><input type="text" name="name" class="form-control" placeholder="Exam Name" required></div>
+                        <div class="col-md-3">
+                            <select name="exam_type" class="form-select">
+                                <option>Viva</option><option>Practical</option><option>Project Demo</option><option>Assessment</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3"><input type="number" name="max_marks" class="form-control" value="100" step="0.5"></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <select name="status" class="form-select">
+                                <option>Draft</option><option>Slot Creation Open</option><option>Booking Open</option><option>Closed</option><option>Completed</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4"><input type="date" name="booking_end" class="form-control" title="Booking Deadline"></div>
+                        <div class="col-md-4 form-check d-flex align-items-center ps-5">
+                            <input class="form-check-input me-2" type="checkbox" name="results_published" id="pubCheck">
+                            <label class="form-check-label" for="pubCheck">Publish Results</label>
+                        </div>
+                    </div>
+                    <div id="rubric-rows">
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-7"><input type="text" name="rubric_title[]" class="form-control" placeholder="Rubric criterion"></div>
+                            <div class="col-md-3"><input type="number" step="0.5" name="rubric_max[]" class="form-control" placeholder="Max"></div>
+                            <div class="col-md-2"><button type="button" class="btn btn-outline-secondary w-100" onclick="addRubricRow()">+ Row</button></div>
+                        </div>
+                    </div>
+                    <button class="btn btn-success btn-sm">Create Examination</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Examinations & Timelines</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+            <thead><tr><th>Name</th><th>Course</th><th>Examiner</th><th>Status</th><th>Results</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for e in exams %}
+                <tr>
+                    <td>{{ e.name }} ({{ e.exam_type }})</td>
+                    <td>{{ e.course.code }}</td>
+                    <td>{{ e.examiner.name if e.examiner else 'Unassigned' }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('admin_update_exam', exam_id=e.id) }}" class="d-flex gap-1">
+                            <select name="status" class="form-select form-select-sm">
+                                {% for st in ['Draft','Slot Creation Open','Booking Open','Closed','Completed'] %}
+                                    <option value="{{ st }}" {% if e.status == st %}selected{% endif %}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="examiner_id" class="form-select form-select-sm">
+                                {% for ex in examiners %}
+                                    <option value="{{ ex.id }}" {% if e.examiner_id == ex.id %}selected{% endif %}>{{ ex.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="checkbox" class="form-check-input align-self-center" name="results_published" {% if e.results_published %}checked{% endif %} title="Publish Results">
+                            <button class="btn btn-sm btn-outline-primary">Save</button>
+                        </form>
+                        </td>
+                    </td>
+                    <td>{{ 'Published' if e.results_published else 'Hidden' }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('admin_delete_exam', exam_id=e.id) }}">
+                            <button class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Examiner Approvals & Status</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+            <thead><tr><th>Name</th><th>Email</th><th>Approved</th><th>Active</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for ex in examiners %}
+                <tr>
+                    <td>{{ ex.name }}</td>
+                    <td>{{ ex.email }}</td>
+                    <td>{{ ex.is_approved }}</td>
+                    <td>{{ ex.is_active_user }}</td>
+                    <td class="d-flex gap-1">
+                        <form method="post" action="{{ url_for('admin_toggle_user', user_id=ex.id) }}">
+                            {% if not ex.is_approved %}
+                                <button name="action" value="approve" class="btn btn-sm btn-success">Approve</button>
+                            {% endif %}
+                            {% if ex.is_active_user %}
+                                <button name="action" value="deactivate" class="btn btn-sm btn-outline-warning">Deactivate</button>
+                            {% else %}
+                                <button name="action" value="activate" class="btn btn-sm btn-outline-success">Activate</button>
+                            {% endif %}
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Bookings & Rescheduling</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+            <thead><tr><th>Student</th><th>Exam</th><th>Current Slot</th><th>Status</th><th>Reschedule</th></tr></thead>
+            <tbody>
+            {% for b in bookings %}
+                <tr>
+                    <td>{{ b.student.name }}</td>
+                    <td>{{ b.examination.name }}</td>
+                    <td>{{ b.slot.slot_date }} {{ b.slot.start_time }}</td>
+                    <td>{{ b.status }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('admin_reschedule_booking', booking_id=b.id) }}" class="d-flex gap-1">
+                            <select name="slot_id" class="form-select form-select-sm">
+                                {% for s in slots if s.examination_id == b.examination_id %}
+                                    <option value="{{ s.id }}" {% if s.id == b.slot_id %}selected{% endif %}>{{ s.slot_date }} {{ s.start_time }}</option>
+                                {% endfor %}
+                            </select>
+                            <button class="btn btn-sm btn-outline-secondary">Move</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

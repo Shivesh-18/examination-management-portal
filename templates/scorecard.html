@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Scorecard{% endblock %}
+{% block content %}
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Official Examination Scorecard</h4>
+            <button class="btn btn-primary no-print" onclick="window.print()">Download / Print PDF</button>
+        </div>
+        <hr>
+        <p><strong>Student:</strong> {{ booking.student.name }} ({{ booking.student.email }})</p>
+        <p><strong>Course:</strong> {{ booking.examination.course.code }} — {{ booking.examination.course.name }}</p>
+        <p><strong>Examination:</strong> {{ booking.examination.name }} ({{ booking.examination.exam_type }})</p>
+        <p><strong>Slot:</strong> {{ booking.slot.slot_date }} {{ booking.slot.start_time }} - {{ booking.slot.end_time }}</p>
+        <p><strong>Score:</strong> {{ booking.marks_obtained }} / {{ booking.examination.max_marks }}</p>
+        <p><strong>Remarks:</strong> {{ booking.remarks or 'None' }}</p>
+    </div>
+</div>
+{% endblock %}

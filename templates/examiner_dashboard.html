@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Examiner Dashboard{% endblock %}
+{% block content %}
+<h3 class="mb-3">Examiner Dashboard</h3>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Assigned Exams</div><div class="stat-value">{{ exams|length }}</div></div></div>
+    <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Created Slots</div><div class="stat-value">{{ slots|length }}</div></div></div>
+    <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Booked Students</div><div class="stat-value">{{ bookings|length }}</div></div></div>
+    <div class="col-md-3"><div class="card stat-card p-3"><div class="text-muted small">Pending Evaluations</div><div class="stat-value">{{ pending_evals }}</div></div></div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Create Examination Slot</div>
+    <div class="card-body">
+        <form method="post" action="{{ url_for('examiner_create_slot') }}" class="row g-2">
+            <div class="col-md-4">
+                <select name="examination_id" class="form-select" required>
+                    {% for e in exams %}<option value="{{ e.id }}">{{ e.name }} ({{ e.status }})</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2"><input type="date" name="slot_date" class="form-control" required></div>
+            <div class="col-md-2"><input type="time" name="start_time" class="form-control" required></div>
+            <div class="col-md-2"><input type="time" name="end_time" class="form-control" required></div>
+            <div class="col-md-1"><input type="number" name="capacity" class="form-control" value="1" min="1"></div>
+            <div class="col-md-1"><button class="btn btn-primary w-100">Add</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Your Slots</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Exam</th><th>Date</th><th>Time</th><th>Capacity</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+            {% for s in slots %}
+                <tr>
+                    <td>{{ s.examination.name }}</td>
+                    <td>{{ s.slot_date }}</td>
+                    <td>{{ s.start_time }} - {{ s.end_time }}</td>
+                    <td>{{ s.capacity }}</td>
+                    <td>{{ s.status }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('examiner_delete_slot', slot_id=s.id) }}">
+                            <button class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Booked Students & Rubric Evaluation</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+            <thead><tr><th>Student</th><th>Exam</th><th>Slot</th><th>Rubric Scoring</th><th>Remarks</th><th>Submit</th></tr></thead>
+            <tbody>
+            {% for b in bookings %}
+                <tr>
+                    <td>{{ b.student.name }}</td>
+                    <td>{{ b.examination.name }}</td>
+                    <td>{{ b.slot.slot_date }} {{ b.slot.start_time }}</td>
+                    <td colspan="3">
+                        <form method="post" action="{{ url_for('examiner_evaluate_booking', booking_id=b.id) }}" class="row g-2 align-items-center">
+                            <div class="col-md-6 d-flex flex-wrap gap-2">
+                                {% for r in b.examination.rubrics %}
+                                    <input type="number" step="0.5" min="0" max="{{ r.max_score }}" name="criterion_score[]" class="form-control form-control-sm w-auto" placeholder="{{ r.title }} (max {{ r.max_score }})">
+                                {% endfor %}
+                                {% if not b.examination.rubrics %}
+                                    <input type="number" step="0.5" name="marks_obtained" class="form-control form-control-sm w-auto" value="{{ b.marks_obtained or 0 }}" placeholder="Marks">
+                                {% endif %}
+                            </div>
+                            <div class="col-md-4">
+                                <input type="text" name="remarks" class="form-control form-control-sm" value="{{ b.remarks }}" placeholder="Remarks">
+                            </div>
+                            <div class="col-md-2">
+                                <button class="btn btn-sm btn-success w-100">{{ 'Update' if b.status == 'Evaluated' else 'Evaluate' }}</button>
+                            </div>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard{% endblock %}
+{% block content %}
+<h3 class="mb-3">Student Dashboard</h3>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card stat-card p-3"><div class="text-muted small">Available Exams</div><div class="stat-value">{{ exams|length }}</div></div></div>
+    <div class="col-md-4"><div class="card stat-card p-3"><div class="text-muted small">My Bookings</div><div class="stat-value">{{ my_bookings|length }}</div></div></div>
+    <div class="col-md-4"><div class="card stat-card p-3"><div class="text-muted small">Published Results</div><div class="stat-value">{{ published_results|length }}</div></div></div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Available Examination Slots</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+            <thead><tr><th>Exam</th><th>Date</th><th>Time</th><th>Deadline</th><th>Action</th></tr></thead>
+            <tbody>
+            {% for s in open_slots %}
+                <tr>
+                    <td>{{ s.examination.name }} ({{ s.examination.exam_type }})</td>
+                    <td>{{ s.slot_date }}</td>
+                    <td>{{ s.start_time }} - {{ s.end_time }}</td>
+                    <td>{{ s.examination.booking_end or 'Open' }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('student_book_slot', slot_id=s.id) }}">
+                            <button class="btn btn-sm btn-primary">Book Slot</button>
+                        </form>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5" class="text-muted">No open slots right now.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Booking & Examination History</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+            <thead><tr><th>Exam</th><th>Slot</th><th>Status</th><th>Result</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for b in my_bookings %}
+                <tr>
+                    <td>{{ b.examination.name }}</td>
+                    <td>{{ b.slot.slot_date }} {{ b.slot.start_time }}</td>
+                    <td>{{ b.status }}</td>
+                    <td>
+                        {% if b.status == 'Evaluated' and b.examination.results_published %}
+                            {{ b.marks_obtained }} / {{ b.examination.max_marks }} — {{ b.remarks }}
+                        {% else %}
+                            Pending / Unpublished
+                        {% endif %}
+                    </td>
+                    <td class="d-flex gap-1">
+                        {% if b.status == 'Booked' %}
+                            <form method="post" action="{{ url_for('student_cancel_booking', booking_id=b.id) }}">
+                                <button class="btn btn-sm btn-outline-danger">Cancel</button>
+                            </form>
+                        {% endif %}
+                        {% if b.status == 'Evaluated' and b.examination.results_published %}
+                            <a class="btn btn-sm btn-outline-success" href="{{ url_for('view_scorecard', booking_id=b.id) }}">Scorecard</a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
